@@ -17,7 +17,7 @@
         "s3:PutObject",
         "s3:DeleteObject"
       ],
-      "Resource": "arn:aws:s3:::agent-documents-396608815058-ap-northeast-2/*"
+      "Resource": "arn:aws:s3:::agent-documents-396608815058-ap-northeast-2/versions/*"
     }
   ]
 }
