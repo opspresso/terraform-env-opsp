@@ -16,6 +16,7 @@ locals {
     "agentops"        = { keep_releases = 30, release_tag_prefixes = ["v"] }
     "agent-runway"    = { keep_releases = 30, release_tag_prefixes = ["v"] }
     "agent-forge"     = { keep_releases = 30, release_tag_prefixes = ["v", "sandbox-v"] }
+    "agent-documents" = { keep_releases = 30, release_tag_prefixes = ["v"] }
     "agent-knowledge" = { keep_releases = 30, release_tag_prefixes = ["v"] }
     "agent-memory"    = { keep_releases = 30, release_tag_prefixes = ["v"] }
     "agent-models"    = { keep_releases = 30, release_tag_prefixes = ["v"] }

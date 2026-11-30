@@ -8,6 +8,7 @@ opspresso 전용 AWS·EKS 리소스를 관리합니다. 공통 VPC·ALB·EKS·�
 | [7-eks-shared](demo/7-eks-shared/README.md) | 여러 서비스가 함께 쓰는 `eks-demo` 전용 리소스: Agent 서비스·Delivery·GitLab Pod Identity 역할과 association, GitHub Actions 역할, Workspace·rovr sandbox·Delivery build NodePool |
 | [8-domain-mail](demo/8-domain-mail/README.md) | `opspresso.com` Cloudflare 수신 전달과 SES SMTP 발신 |
 | [8-agent-studio](demo/8-agent-studio/README.md) | Studio S3, Agent 서비스·rovr·Actions runner ECR, GitHub 게시 역할 |
+| [8-agent-documents](demo/8-agent-documents/README.md) | Documents 서식·문서 버전 S3 저장소 |
 | [8-agent-knowledge](demo/8-agent-knowledge/README.md) | Knowledge 원본 S3 저장소 |
 | [8-agent-runway](demo/8-agent-runway/README.md) | Runway KMS, 공유 bucket, Sandbox·테넌트 IAM 역할 |
 | [8-app-delivery](demo/8-app-delivery/README.md) | 앱 배포를 위한 registry 권한과 데이터 서비스 네트워크 |
