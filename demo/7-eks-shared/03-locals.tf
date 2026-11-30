@@ -18,6 +18,10 @@ locals {
       namespace       = "agent-runway"
       service_account = "agent-runway"
     }
+    "agent-documents" = {
+      namespace       = "agent-documents"
+      service_account = "agent-documents"
+    }
     # Memory and Forge need no AWS data-plane identity. Agent Knowledge stores sources in its own bucket.
     "agent-knowledge" = {
       namespace       = "agent-knowledge"

@@ -11,6 +11,11 @@ locals {
       description   = "agent-memory ECR push from GitHub Actions OIDC"
       legacy_trust  = true
     }
+    agent-documents = {
+      repository_id = "1477213128"
+      description   = "agent-documents release ECR push from GitHub Actions OIDC"
+      legacy_trust  = false
+    }
     agent-knowledge = {
       repository_id = "1363501685"
       description   = "agent-knowledge release ECR push from GitHub Actions OIDC"

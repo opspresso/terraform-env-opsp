@@ -27,6 +27,7 @@ jobs:
           - demo/7-eks-shared
           - demo/8-agent-studio
           - demo/8-domain-mail
+          - demo/8-agent-documents
           - demo/8-agent-knowledge
           - demo/8-agent-runway
           - demo/8-app-delivery
