@@ -10,14 +10,17 @@
       "Resource": "arn:aws:s3:::agent-documents-396608815058-ap-northeast-2"
     },
     {
-      "Sid": "DocumentVersions",
+      "Sid": "DocumentObjects",
       "Effect": "Allow",
       "Action": [
         "s3:GetObject",
         "s3:PutObject",
         "s3:DeleteObject"
       ],
-      "Resource": "arn:aws:s3:::agent-documents-396608815058-ap-northeast-2/versions/*"
+      "Resource": [
+        "arn:aws:s3:::agent-documents-396608815058-ap-northeast-2/versions/*",
+        "arn:aws:s3:::agent-documents-396608815058-ap-northeast-2/previews/*"
+      ]
     }
   ]
 }
