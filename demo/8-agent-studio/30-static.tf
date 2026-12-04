@@ -92,6 +92,17 @@ resource "aws_s3_bucket_lifecycle_configuration" "static" {
     }
   }
 
+  rule {
+    id     = "artifacts-audio-180d"
+    status = "Enabled"
+    filter {
+      prefix = "artifacts/audio/"
+    }
+    expiration {
+      days = 180
+    }
+  }
+
   # 아티팩트 테이블이 생기기 전 채팅 그림이 있던 자리.
   rule {
     id     = "legacy-chat-images-180d"
