@@ -17,6 +17,11 @@ resource "kubernetes_manifest" "workspaces_node_class" {
       networkPolicy          = "DefaultDeny"
       networkPolicyEventLogs = "Enabled"
       ephemeralStorage       = { size = "${var.workspace_ephemeral_storage_gib}Gi", iops = 3000, throughput = 125 }
+      # Agent Forge runs each Sandbox Pod with `hostUsers: false`, so the per-Sandbox `prlimit --nproc` counts only that
+      # Pod's processes. Bottlerocket ships 0, which stops those Pods from starting. 128 is above the Pod count of any
+      # node in this pool, so every Pod on a node can have one. Workloads still cannot create their own: RuntimeDefault
+      # seccomp refuses CLONE_NEWUSER and unshare without CAP_SYS_ADMIN.
+      advancedCompute = { kernel = { sysctl = { "user.max_user_namespaces" = 128 } } }
     })
   }
 }

@@ -27,6 +27,10 @@ NodePool은 NodeClass·taint·구매 방식·architecture가 다르거나 다른
 
 Workspace pool은 기존 Auto Mode node 역할과 private subnet·EKS primary security group을 재사용한다.
 `workspaces` NodeClass는 암호화된 160Gi ephemeral disk, `DefaultDeny`와 network policy event log를 사용한다.
+`workspaces` NodeClass는 커널 값 `user.max_user_namespaces=128`도 설정한다. Agent Forge는 Sandbox Pod를 `hostUsers: false`로
+실행하므로 Pod마다 user namespace가 하나 필요하다. Bottlerocket 기본값 0에서는 이 Pod가 `no space left on device`로
+시작하지 않는다. 이 NodeClass를 함께 쓰는 rovr 실행 Pod를 포함해 컨테이너 안의 workload는 seccomp `RuntimeDefault` 때문에
+user namespace를 직접 만들 수 없다.
 전용 taint와 `karpenter.sh/nodepool=workspaces`로 앱·DB와 실행 Pod를 분리하고, pool의 총 한도는
 `workspace_max_pods=32`에서는 CPU 48개·메모리 384Gi다. 4-CPU 노드당 1-CPU/2Gi 실행 Pod
 3개와 kubelet·DaemonSet 여유를 계산하고 교체용 노드 1개를 허용한다. 노드는 수요가 있을 때만
