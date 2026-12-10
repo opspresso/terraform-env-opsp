@@ -30,6 +30,14 @@ runner image 저장소 `actions-runner`와 게시 역할 `github--agent-platform
 `refs/heads/main`만 신뢰한다. EKS 노드는 노드 역할의 ECR pull 권한으로 image를 받는다.
 tag는 `<runner 버전>-<commit>`이며 변경할 수 없다(`IMMUTABLE`). push 결과는 tag 없는 platform manifest를 가리키는 image index이므로, lifecycle 규칙은 tag 있는 image만 세어 최근 20개를 남긴다. tag 없는 image 삭제 규칙을 두지 않는다.
 
+## agent* CI scratch image
+
+`93-ci-ecr.tf`는 agent* CI(argocd-env-projects `charts/ci`)가 한 번의 실행 안에서만 쓰는 image 저장소를 만든다. 지금은 `agent-ci/agent-forge-sandbox` 하나다.
+agent-forge verify Workflow의 `publish` step이 그 실행에서 build한 command Sandbox image를 Workflow 이름 tag로 push하고,
+Kubernetes 검사가 `eks-demo` 노드의 노드 역할로 pull한다. push 권한은 Pod Identity 역할 `pod-role--agent-ci-scratch-push`(`7-eks-shared`)에만 있고,
+그 역할은 `agent-ci/*` 저장소만 다룬다. tag는 변경할 수 없고(`IMMUTABLE`), 모든 image는 push 3일 뒤 만료된다. 릴리즈 image가 아니므로 저장소는
+image와 함께 삭제할 수 있다(`force_delete`).
+
 Agent Knowledge 버킷은 [`../8-agent-knowledge`](../8-agent-knowledge/README.md)가 관리한다.
 이 root의 릴리즈 권한 변경은 그 버킷·EKS 클러스터·노드를 만들지 않는다.
 

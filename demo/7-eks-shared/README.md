@@ -7,7 +7,7 @@
 | `20-pod-roles.tf`, `policies/<key>.json`, `policies/trust/pod-identity.json` | Pod Identity 역할 `pod-role--<key>`와 정책. 키 목록은 `03-locals.tf`의 `pod_identities` |
 | `30-pod-identity.tf` | 위 역할과 ServiceAccount를 잇는 `eks-demo` association |
 | `40-github-roles.tf`, `policies/github-*.json`, `policies/trust/github-*.json` | opspresso 저장소 CI가 assume하는 GitHub Actions 역할 |
-| `50-workspaces.tf`, `51-rovr-sandboxes.tf`, `52-delivery-build.tf` | 워크로드별 NodeClass·NodePool. 공통 값은 `03-locals.tf`의 `node_class_spec`·`node_requirements` |
+| `50-workspaces.tf`, `51-rovr-sandboxes.tf`, `52-delivery-build.tf`, `53-ci-sandboxes.tf` | 워크로드별 NodeClass·NodePool. 공통 값은 `03-locals.tf`의 `node_class_spec`·`node_requirements` |
 
 역할 이름은 다른 root와 서비스가 이름으로 참조한다(예: `pod-role--agent-runway`, `pod-role--delivery-target`). 이름을 바꾸지 않는다.
 이 root는 AWS와 Kubernetes provider를 함께 쓰므로 plan에도 `eks-demo` API 접근 권한이 필요하다.
@@ -24,6 +24,7 @@ NodePool은 NodeClass·taint·구매 방식·architecture가 다르거나 다른
 | `workspaces` | Agent Forge Sandbox Job(Workspace) |
 | `rovr-sandboxes` | rovr sub-agent run |
 | `delivery-amd64`, `delivery-arm64` | Agent Runway Release의 컨테이너 build(`linux/amd64`, `linux/arm64`) |
+| `ci-sandboxes` | agent-forge CI의 Kubernetes 검사가 만드는 Sandbox Job |
 
 Workspace pool은 기존 Auto Mode node 역할과 private subnet·EKS primary security group을 재사용한다.
 `workspaces` NodeClass는 암호화된 160Gi ephemeral disk, `DefaultDeny`와 network policy event log를 사용한다.
@@ -52,5 +53,13 @@ kaniko가 Dockerfile의 `RUN`을 build 컨테이너 안에서 실행하므로 bu
 `delivery-arm64`는 8-CPU m·r 노드(32Gi 이상)이고 한도는 노드 4대(CPU 32개·메모리 256Gi)다. `delivery-amd64`는 4·8-CPU m·c·r 노드이고 한도는 CPU 16개·메모리 128Gi다.
 build Pod는 `karpenter.sh/do-not-disrupt`를 달고, 노드 drain은 build step 마감(2시간)과 정리 시간을 더한 130분까지 기다린다.
 Spot만 쓰므로 Spot 회수는 실행 중인 build를 중단시키고, step은 다른 노드에서 처음부터 다시 실행한다.
+
+`ci-sandboxes` pool은 agent-forge CI(argocd-env-projects `charts/ci`)의 Kubernetes 검사가 namespace `agent-ci-forge`에 만드는 Sandbox Job을 받는다.
+이 Job은 PR 코드로 만든 Sandbox image를 실행하므로 사용자 Sandbox와 같은 노드에 두지 않는다. `workspaces` NodeClass를 재사용해
+`hostUsers: false`와 `DefaultDeny`를 그대로 쓴다. taint는 `workspaces`와 같은 `agent-forge/workspace`다. Agent Forge가 이 toleration을 항상
+붙이므로 다른 key를 쓸 수 없다. CI Job은 nodeSelector `karpenter.sh/nodepool: ci-sandboxes`로 이 pool을, 운영 Sandbox는
+`FORGE_KUBE_NODE_POOL=workspaces`(argocd-env-apps)로 `workspaces` pool을 고른다.
+검사 Sandbox는 1 CPU를 요청하므로 4-CPU m·r 노드에 3개씩 배치한다. 한도는 `ci_sandbox_max_pods=3`에서 노드 2대(CPU 8개·메모리 64Gi)이며 교체용 노드 1대를 포함한다.
+이 값은 `charts/ci`의 `agent-ci-forge` 상한 quota와 같게 유지한다. 검사가 없으면 pool은 비어 있다(`WhenEmpty` 5분).
 
 공유 Agent PostgreSQL과 다른 중요 서비스는 terraform-env-demo `demo/6-eks-node`의 on-demand `core-2a`·`core-2c` NodePool에서 실행한다.

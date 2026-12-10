@@ -19,3 +19,8 @@ output "actions_runner_repository_url" {
 output "actions_runner_publisher_role_arn" {
   value = aws_iam_role.github_actions_runner_ecr.arn
 }
+
+output "ci_scratch_repository_urls" {
+  description = "Scratch repositories of agent* CI (argocd-env-projects charts/ci)."
+  value       = { for name, repo in aws_ecr_repository.ci_scratch : name => repo.repository_url }
+}

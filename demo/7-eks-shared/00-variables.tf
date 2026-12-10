@@ -28,6 +28,16 @@ variable "rovr_sandbox_max_pods" {
   }
 }
 
+variable "ci_sandbox_max_pods" {
+  description = "Sandbox Pod capacity of the agent-forge Kubernetes check; keep aligned with the ci-ceiling quota of agent-ci-forge in argocd-env-projects charts/ci. Each Pod reserves 1 CPU."
+  type        = number
+  default     = 3
+  validation {
+    condition     = var.ci_sandbox_max_pods >= 1 && var.ci_sandbox_max_pods <= 12 && floor(var.ci_sandbox_max_pods) == var.ci_sandbox_max_pods
+    error_message = "ci_sandbox_max_pods must be an integer between 1 and 12."
+  }
+}
+
 variable "delivery_build_ephemeral_storage_gib" {
   description = "Encrypted Auto Mode node disk of the delivery build NodePools. A large kaniko build uses 30 to 60Gi. The kubelet keeps about 10% of the disk, and the rest must exceed the build step's 150Gi limit."
   type        = number
