@@ -54,6 +54,13 @@ locals {
       namespace       = "addon-gitlab"
       service_account = "gitlab"
     }
+    # The publish step of the agent-forge verify Workflow (argocd-env-projects charts/ci) pushes the Sandbox image
+    # it built to the scratch repositories agent-ci/* (8-agent-studio 93-ci-ecr.tf). The step runs no repository
+    # code; the steps that do run under other ServiceAccounts.
+    "agent-ci-scratch-push" = {
+      namespace       = "agent-ci-docker"
+      service_account = "ci-forge-publish"
+    }
   }
 
   # NodeClass and NodePool values shared by the NN-<workload>.tf files. Each file holds one workload:
