@@ -84,7 +84,8 @@ Pod는 `karpenter.sh/do-not-disrupt`를 달고, 노드 drain은 step 마감(45�
 - **노드 수:** 쓴 노드는 다른 Pod에 맞지 않으므로 비면 바로 지운다(`WhenEmpty` 0초). 한도는 8-CPU m·r 노드 2대(CPU 16개·메모리 128Gi)다. 쓴 노드가 지워지는 동안 다른 실행이 겹치면 한쪽이 기다린다.
 - **적용 순서:** 이 변경을 argocd-env-projects `charts/ci`의 selector보다 먼저 적용한다. 반대 순서이면 Karpenter가 노드를 만들지 못해 step이 `Pending`으로 남는다.
 - **drain:** Pod는 `karpenter.sh/do-not-disrupt`를 단다. 노드 drain은 step 마감(60분)과 정리 시간을 더한 65분까지 기다린다.
-- **Spot 회수:** Spot만 쓴다. 회수되면 Argo가 step을 다른 노드에서 다시 실행한다.
+- **capacity type:** Spot을 먼저 쓰고, Spot 용량이 없으면 on-demand를 쓴다. 이 Workflow의 claim은 zone 2c에 묶이므로(자격 증명 step이 NodePool `core-2c`에서 실행) 2c의 Spot 부족이 build를 막으면 안 된다.
+- **Spot 회수:** 회수되면 Argo가 step을 다른 노드에서 다시 실행한다.
 
 ## agent-release 비밀값
 

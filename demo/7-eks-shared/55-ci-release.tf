@@ -3,8 +3,9 @@
 # dind sidecar, so a Dockerfile RUN can gain root on the node. Its nodes therefore run only those steps: the taint
 # opspresso.com/ci-release is tolerated by them alone, and the release steps that hold a credential (publish to prod ECR, the GitOps deploy key, the GitHub App)
 # run elsewhere. It is not ci-docker: pull request code gains node root there, and a node that ran it must not build a
-# release image. It reuses the delivery-build NodeClass for its large Docker disk. Spot only: a Spot reclaim stops the
-# step, and Argo runs it again on another node.
+# release image. It reuses the delivery-build NodeClass for its large Docker disk. Spot first, on-demand when Spot has
+# no capacity: the claims of these Workflows bind in zone 2c (their credential steps run on NodePool core-2c), so a 2c
+# Spot shortage must not block a build. A Spot reclaim stops the step, and Argo runs it again on another node.
 #
 # One repository code Pod per node in its life: the Pods select node label node-restriction.kubernetes.io/ci-release-run
 # equal to their own Pod name, and the requirement below (Exists) makes Karpenter start a new node with that value. A
@@ -25,7 +26,7 @@ resource "kubernetes_manifest" "ci_release_node_pool" {
           taints       = [{ key = "opspresso.com/ci-release", value = "true", effect = "NoSchedule" }]
           requirements = concat(local.node_requirements, [
             { key = "kubernetes.io/arch", operator = "In", values = ["arm64"] },
-            { key = "karpenter.sh/capacity-type", operator = "In", values = ["spot"] },
+            { key = "karpenter.sh/capacity-type", operator = "In", values = ["spot", "on-demand"] },
             { key = "eks.amazonaws.com/instance-category", operator = "In", values = ["m", "r"] },
             { key = "eks.amazonaws.com/instance-cpu", operator = "In", values = ["8"] },
             { key = "node-restriction.kubernetes.io/ci-release-run", operator = "Exists" },
