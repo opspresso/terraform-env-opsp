@@ -61,6 +61,14 @@ locals {
       namespace       = "agent-ci-docker"
       service_account = "ci-forge-publish"
     }
+    # The publish step of the agent-forge release Workflow (argocd-env-projects charts/ci, namespace agent-release)
+    # pushes the release images v<version> and sandbox-v<version> to the prod repository agent-forge (8-agent-studio
+    # 90-ecr.tf). The step runs pinned images and no repository code; the build step that runs the tagged commit
+    # runs under another ServiceAccount, with no AWS identity, on NodePool ci-release.
+    "agent-forge-release-push" = {
+      namespace       = "agent-release"
+      service_account = "ci-forge-release-publish"
+    }
   }
 
   # NodeClass and NodePool values shared by the NN-<workload>.tf files. Each file holds one workload:
