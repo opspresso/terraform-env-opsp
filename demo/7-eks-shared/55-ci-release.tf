@@ -1,11 +1,17 @@
-# ci-release: the build step of the agent-forge release Workflow (argocd-env-projects charts/ci, namespace
-# agent-release). That step builds the tagged commit of main with a privileged dind sidecar, so a Dockerfile RUN can
-# gain root on the node. Its nodes therefore run only that step: the taint opspresso.com/ci-release is tolerated by
-# it alone, and the release steps that hold a credential (publish to prod ECR, the GitOps deploy key, the GitHub App)
+# ci-release: the repository code steps of namespace agent-release (argocd-env-projects charts/ci): the build of the
+# agent-forge release and the update of the Sandbox pins. The build builds the tagged commit of main with a privileged
+# dind sidecar, so a Dockerfile RUN can gain root on the node. Its nodes therefore run only those steps: the taint
+# opspresso.com/ci-release is tolerated by them alone, and the release steps that hold a credential (publish to prod ECR, the GitOps deploy key, the GitHub App)
 # run elsewhere. It is not ci-docker: pull request code gains node root there, and a node that ran it must not build a
-# release image. It reuses the delivery-build NodeClass for its large Docker disk. Releases run one at a time (Argo
-# mutex), so one node serves them and a second permits replacement. Nodes exist only while a release builds. Spot
-# only: a Spot reclaim stops the step, and Argo runs it again on another node.
+# release image. It reuses the delivery-build NodeClass for its large Docker disk. Spot only: a Spot reclaim stops the
+# step, and Argo runs it again on another node.
+#
+# One repository code Pod per node in its life: the Pods select node label node-restriction.kubernetes.io/ci-release-run
+# equal to their own Pod name, and the requirement below (Exists) makes Karpenter start a new node with that value. A
+# kubelet cannot write a node-restriction.kubernetes.io label (NodeRestriction), so node root after one Pod cannot draw
+# the next run, or a retry, to its node. Policy agent-release-pods (argocd-env-projects charts/ci) requires the selector.
+# A used node never matches another Pod, so it goes as soon as it is empty. Two nodes at most; a run waits while a used
+# node drains.
 
 resource "kubernetes_manifest" "ci_release_node_pool" {
   manifest = {
@@ -22,6 +28,7 @@ resource "kubernetes_manifest" "ci_release_node_pool" {
             { key = "karpenter.sh/capacity-type", operator = "In", values = ["spot"] },
             { key = "eks.amazonaws.com/instance-category", operator = "In", values = ["m", "r"] },
             { key = "eks.amazonaws.com/instance-cpu", operator = "In", values = ["8"] },
+            { key = "node-restriction.kubernetes.io/ci-release-run", operator = "Exists" },
           ])
           expireAfter = "336h"
           # The build Pod carries karpenter.sh/do-not-disrupt; a drain waits for the step's 60-minute deadline.
@@ -30,7 +37,7 @@ resource "kubernetes_manifest" "ci_release_node_pool" {
       }
       disruption = {
         consolidationPolicy = "WhenEmpty"
-        consolidateAfter    = "10m"
+        consolidateAfter    = "0s"
         budgets             = [{ nodes = "1" }]
       }
       limits = { cpu = "16", memory = "128Gi" }
