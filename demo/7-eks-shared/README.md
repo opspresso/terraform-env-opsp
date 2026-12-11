@@ -86,10 +86,12 @@ Pod는 `karpenter.sh/do-not-disrupt`를 달고, 노드 drain은 step 마감(45�
 
 namespace `agent-release`의 SecretStore는 역할 `agent-release-secrets`를 assume한다.
 - **assume하는 주체:** External Secrets controller의 역할 `pod-role--external-secrets`(terraform-env-demo `demo/4-role`)다. 그 역할의 정책도 이 역할에 대한 `sts:AssumeRole`을 허용해야 한다.
-- **읽을 수 있는 값:** Secrets Manager `/agent-release/*` 값만 읽는다. 그 값은 GitHub App key, agent-forge 읽기 전용 checkout key, argocd-env-apps 쓰기 key다.
+- **읽을 수 있는 값:** Secrets Manager `/agent-release/checkout-agent-forge` 하나만 읽는다. agent-forge의 읽기 전용 checkout key다.
+  ARN 끝에 Secrets Manager가 붙이는 6자만 허용한다. GitHub App key와 argocd-env-apps key는 그 값을 쓰는 step을 추가할 때 각각 별도 역할로 읽는다.
 - **경로를 `/k8s/*` 밖에 두는 이유:** controller 역할은 ClusterSecretStore `secrets-manager`를 위해 `/k8s/*`·`/common/*`를 직접 읽는다. 그 store는 저장소 코드를 실행하는 namespace(`agent-ci`, `agent-ci-docker`)도 허용한다. 이 값은 그 store로 읽을 수 없어야 한다.
 - **KMS:** 값은 기본 key `aws/secretsmanager`로 암호화한다. 그래서 역할에 KMS 권한이 필요 없다. 다른 key로 만들면 읽지 못한다.
-- **trust의 한계:** trust는 SecretStore를 구분하지 못한다. 그 controller가 처리하는 SecretStore는 모두 이 역할을 지정할 수 있다. CI namespace의 SecretStore는 Argo CD가 만들고, `charts/ci`가 이 역할을 지정하는 store를 `agent-release`에만 둔다.
+- **trust의 한계:** trust는 SecretStore를 구분하지 못한다. 그 controller가 처리하는 SecretStore는 모두 이 역할을 지정할 수 있다.
+  argocd-env-projects `charts/ci`의 admission policy `agent-release-secret-stores`가 이 역할을 지정하는 SecretStore를 `agent-release`에서만 허용하고, ClusterSecretStore는 거부한다.
 - **역할 ARN:** output `agent_release_secrets_role_arn`이다. `charts/ci`가 이 값을 받는다.
 
 릴리즈 게시 역할은 Pod Identity `pod-role--agent-forge-release-push`다.
