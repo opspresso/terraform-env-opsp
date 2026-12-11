@@ -7,7 +7,8 @@
 | `20-pod-roles.tf`, `policies/<key>.json`, `policies/trust/pod-identity.json` | Pod Identity 역할 `pod-role--<key>`와 정책. 키 목록은 `03-locals.tf`의 `pod_identities` |
 | `30-pod-identity.tf` | 위 역할과 ServiceAccount를 잇는 `eks-demo` association |
 | `40-github-roles.tf`, `policies/github-*.json`, `policies/trust/github-*.json` | opspresso 저장소 CI가 assume하는 GitHub Actions 역할 |
-| `50-workspaces.tf`, `51-rovr-sandboxes.tf`, `52-delivery-build.tf`, `53-ci-sandboxes.tf`, `54-ci-docker.tf` | 워크로드별 NodeClass·NodePool. 공통 값은 `03-locals.tf`의 `node_class_spec`·`node_requirements` |
+| `50-workspaces.tf`, `51-rovr-sandboxes.tf`, `52-delivery-build.tf`, `53-ci-sandboxes.tf`, `54-ci-docker.tf`, `55-ci-release.tf` | 워크로드별 NodeClass·NodePool. 공통 값은 `03-locals.tf`의 `node_class_spec`·`node_requirements` |
+| `60-agent-release-secrets.tf`, `policies/agent-release-secrets.json`, `policies/trust/agent-release-secrets.json` | namespace `agent-release`의 SecretStore가 assume하는 역할 `agent-release-secrets` |
 
 역할 이름은 다른 root와 서비스가 이름으로 참조한다(예: `pod-role--agent-runway`, `pod-role--delivery-target`). 이름을 바꾸지 않는다.
 이 root는 AWS와 Kubernetes provider를 함께 쓰므로 plan에도 `eks-demo` API 접근 권한이 필요하다.
@@ -26,6 +27,7 @@ NodePool은 NodeClass·taint·구매 방식·architecture가 다르거나 다른
 | `delivery-amd64`, `delivery-arm64` | Agent Runway Release의 컨테이너 build(`linux/amd64`, `linux/arm64`) |
 | `ci-sandboxes` | agent-forge CI의 Kubernetes 검사가 만드는 Sandbox Job |
 | `ci-docker` | agent-forge CI의 `runtime` step(privileged dind로 Docker 검사) |
+| `ci-release` | agent-forge 릴리즈의 `build` step(privileged dind로 release image build) |
 
 Workspace pool은 기존 Auto Mode node 역할과 private subnet·EKS primary security group을 재사용한다.
 `workspaces` NodeClass는 암호화된 160Gi ephemeral disk, `DefaultDeny`와 network policy event log를 사용한다.
@@ -70,5 +72,29 @@ GitHub Actions runner(terraform-env-demo `gha-runners`)와도 노드를 함께 �
 NodeClass는 Docker image 저장소용 200Gi disk가 있는 `delivery-build`를 재사용한다. 노드 역할·subnet·security group은 다른 pool과 같다.
 `runtime` Pod는 2.5 CPU·9Gi를 요청하므로 8-CPU m·r 노드에 3개씩 배치한다. 한도는 `ci_docker_max_runs=3`에서 노드 2대(CPU 16개·메모리 128Gi)이며 교체용 노드 1대를 포함한다.
 Pod는 `karpenter.sh/do-not-disrupt`를 달고, 노드 drain은 step 마감(45분)과 정리 시간을 더한 50분까지 기다린다. 실행이 없으면 pool은 비어 있다(`WhenEmpty` 10분).
+
+`ci-release` pool은 agent-forge 릴리즈(argocd-env-projects `charts/ci`, namespace `agent-release`)의 `build` step만 받는다.
+- **격리 이유:** 이 step은 main의 태그 commit을 privileged dind sidecar로 build한다. Dockerfile의 `RUN`은 노드의 root 권한을 얻을 수 있다.
+- **다른 노드에서 실행하는 step:** taint `opspresso.com/ci-release`는 `build` step만 허용한다. 자격 증명을 가진 릴리즈 step은 다른 노드에서 실행한다. 그 step은 prod ECR 게시, GitOps deploy key 사용, GitHub App 사용이다.
+- **`ci-docker`를 쓰지 않는 이유:** 그 pool에서는 PR 코드가 노드 root를 얻을 수 있다. 그런 코드를 실행한 노드는 release image를 build하지 않는다.
+- **NodeClass:** `delivery-build`를 재사용한다.
+- **노드 수:** 릴리즈는 한 번에 하나만 실행한다(Argo mutex). 한도는 8-CPU m·r 노드 2대(CPU 16개·메모리 128Gi)이며 교체용 노드 1대를 포함한다.
+- **drain:** Pod는 `karpenter.sh/do-not-disrupt`를 단다. 노드 drain은 step 마감(60분)과 정리 시간을 더한 65분까지 기다린다.
+- **Spot 회수:** Spot만 쓴다. 회수되면 Argo가 step을 다른 노드에서 다시 실행한다.
+
+## agent-release 비밀값
+
+namespace `agent-release`의 SecretStore는 역할 `agent-release-secrets`를 assume한다.
+- **assume하는 주체:** External Secrets controller의 역할 `pod-role--external-secrets`(terraform-env-demo `demo/4-role`)다. 그 역할의 정책도 이 역할에 대한 `sts:AssumeRole`을 허용해야 한다.
+- **읽을 수 있는 값:** Secrets Manager `/agent-release/*` 값만 읽는다. 그 값은 GitHub App key, agent-forge 읽기 전용 checkout key, argocd-env-apps 쓰기 key다.
+- **경로를 `/k8s/*` 밖에 두는 이유:** controller 역할은 ClusterSecretStore `secrets-manager`를 위해 `/k8s/*`·`/common/*`를 직접 읽는다. 그 store는 저장소 코드를 실행하는 namespace(`agent-ci`, `agent-ci-docker`)도 허용한다. 이 값은 그 store로 읽을 수 없어야 한다.
+- **KMS:** 값은 기본 key `aws/secretsmanager`로 암호화한다. 그래서 역할에 KMS 권한이 필요 없다. 다른 key로 만들면 읽지 못한다.
+- **trust의 한계:** trust는 SecretStore를 구분하지 못한다. 그 controller가 처리하는 SecretStore는 모두 이 역할을 지정할 수 있다. CI namespace의 SecretStore는 Argo CD가 만들고, `charts/ci`가 이 역할을 지정하는 store를 `agent-release`에만 둔다.
+- **역할 ARN:** output `agent_release_secrets_role_arn`이다. `charts/ci`가 이 값을 받는다.
+
+릴리즈 게시 역할은 Pod Identity `pod-role--agent-forge-release-push`다.
+- **연결 대상:** `agent-release`/`ci-forge-release-publish`.
+- **권한:** prod ECR 저장소 `agent-forge`에만 push·pull한다.
+- **사용하는 step:** 저장소 코드를 실행하지 않는 `publish` step만 이 ServiceAccount를 쓴다.
 
 공유 Agent PostgreSQL과 다른 중요 서비스는 terraform-env-demo `demo/6-eks-node`의 on-demand `core-2a`·`core-2c` NodePool에서 실행한다.
