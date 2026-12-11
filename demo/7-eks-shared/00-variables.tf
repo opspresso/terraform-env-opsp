@@ -38,6 +38,16 @@ variable "ci_sandbox_max_pods" {
   }
 }
 
+variable "ci_docker_max_runs" {
+  description = "Concurrent runtime steps of the agent-forge CI Workflow (namespace agent-ci-docker in argocd-env-projects charts/ci) that the ci-docker NodePool holds. Each step reserves 2.5 CPU and 9Gi."
+  type        = number
+  default     = 3
+  validation {
+    condition     = var.ci_docker_max_runs >= 1 && var.ci_docker_max_runs <= 12 && floor(var.ci_docker_max_runs) == var.ci_docker_max_runs
+    error_message = "ci_docker_max_runs must be an integer between 1 and 12."
+  }
+}
+
 variable "delivery_build_ephemeral_storage_gib" {
   description = "Encrypted Auto Mode node disk of the delivery build NodePools. A large kaniko build uses 30 to 60Gi. The kubelet keeps about 10% of the disk, and the rest must exceed the build step's 150Gi limit."
   type        = number

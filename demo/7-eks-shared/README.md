@@ -7,7 +7,7 @@
 | `20-pod-roles.tf`, `policies/<key>.json`, `policies/trust/pod-identity.json` | Pod Identity 역할 `pod-role--<key>`와 정책. 키 목록은 `03-locals.tf`의 `pod_identities` |
 | `30-pod-identity.tf` | 위 역할과 ServiceAccount를 잇는 `eks-demo` association |
 | `40-github-roles.tf`, `policies/github-*.json`, `policies/trust/github-*.json` | opspresso 저장소 CI가 assume하는 GitHub Actions 역할 |
-| `50-workspaces.tf`, `51-rovr-sandboxes.tf`, `52-delivery-build.tf`, `53-ci-sandboxes.tf` | 워크로드별 NodeClass·NodePool. 공통 값은 `03-locals.tf`의 `node_class_spec`·`node_requirements` |
+| `50-workspaces.tf`, `51-rovr-sandboxes.tf`, `52-delivery-build.tf`, `53-ci-sandboxes.tf`, `54-ci-docker.tf` | 워크로드별 NodeClass·NodePool. 공통 값은 `03-locals.tf`의 `node_class_spec`·`node_requirements` |
 
 역할 이름은 다른 root와 서비스가 이름으로 참조한다(예: `pod-role--agent-runway`, `pod-role--delivery-target`). 이름을 바꾸지 않는다.
 이 root는 AWS와 Kubernetes provider를 함께 쓰므로 plan에도 `eks-demo` API 접근 권한이 필요하다.
@@ -25,6 +25,7 @@ NodePool은 NodeClass·taint·구매 방식·architecture가 다르거나 다른
 | `rovr-sandboxes` | rovr sub-agent run |
 | `delivery-amd64`, `delivery-arm64` | Agent Runway Release의 컨테이너 build(`linux/amd64`, `linux/arm64`) |
 | `ci-sandboxes` | agent-forge CI의 Kubernetes 검사가 만드는 Sandbox Job |
+| `ci-docker` | agent-forge CI의 `runtime` step(privileged dind로 Docker 검사) |
 
 Workspace pool은 기존 Auto Mode node 역할과 private subnet·EKS primary security group을 재사용한다.
 `workspaces` NodeClass는 암호화된 160Gi ephemeral disk, `DefaultDeny`와 network policy event log를 사용한다.
@@ -61,5 +62,13 @@ Spot만 쓰므로 Spot 회수는 실행 중인 build를 중단시키고, step은
 `FORGE_KUBE_NODE_POOL=workspaces`(argocd-env-apps)로 `workspaces` pool을 고른다.
 검사 Sandbox는 1 CPU를 요청하므로 4-CPU m·r 노드에 3개씩 배치한다. 한도는 `ci_sandbox_max_pods=3`에서 노드 2대(CPU 8개·메모리 64Gi)이며 교체용 노드 1대를 포함한다.
 이 값은 `charts/ci`의 `agent-ci-forge` 상한 quota와 같게 유지한다. 검사가 없으면 pool은 비어 있다(`WhenEmpty` 5분).
+
+`ci-docker` pool은 agent-forge CI(argocd-env-projects `charts/ci`, namespace `agent-ci-docker`)의 `runtime` step만 받는다.
+이 step은 PR 코드를 privileged dind sidecar와 함께 실행하므로, 그 코드는 노드의 root 권한을 얻을 수 있다. 그래서 이 pool의 노드에는 그 Pod만 둔다.
+taint `opspresso.com/ci-docker`는 `runtime` step만 허용하고, 자격 증명을 가진 CI step(`publish`, `kubernetes`)은 다른 노드에서 실행한다.
+GitHub Actions runner(terraform-env-demo `gha-runners`)와도 노드를 함께 쓰지 않는다.
+NodeClass는 Docker image 저장소용 200Gi disk가 있는 `delivery-build`를 재사용한다. 노드 역할·subnet·security group은 다른 pool과 같다.
+`runtime` Pod는 2.5 CPU·9Gi를 요청하므로 8-CPU m·r 노드에 3개씩 배치한다. 한도는 `ci_docker_max_runs=3`에서 노드 2대(CPU 16개·메모리 128Gi)이며 교체용 노드 1대를 포함한다.
+Pod는 `karpenter.sh/do-not-disrupt`를 달고, 노드 drain은 step 마감(45분)과 정리 시간을 더한 50분까지 기다린다. 실행이 없으면 pool은 비어 있다(`WhenEmpty` 10분).
 
 공유 Agent PostgreSQL과 다른 중요 서비스는 terraform-env-demo `demo/6-eks-node`의 on-demand `core-2a`·`core-2c` NodePool에서 실행한다.
