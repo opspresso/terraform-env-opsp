@@ -8,6 +8,11 @@ output "github_ecr_public_pull_role_arn" {
   value       = aws_iam_role.github_ecr_public_pull.arn
 }
 
+output "agent_release_github_app_role_arn" {
+  description = "The role that SecretStore agent-release-github-app assumes to read the GitHub App key (argocd-env-projects charts/ci githubApp.secretsRoleArn)."
+  value       = aws_iam_role.agent_release_github_app.arn
+}
+
 output "agent_release_secrets_role_arn" {
   description = "The role that the SecretStore of namespace agent-release (argocd-env-projects charts/ci) assumes."
   value       = aws_iam_role.agent_release_secrets.arn

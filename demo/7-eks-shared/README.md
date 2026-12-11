@@ -9,6 +9,7 @@
 | `40-github-roles.tf`, `policies/github-*.json`, `policies/trust/github-*.json` | opspresso 저장소 CI가 assume하는 GitHub Actions 역할 |
 | `50-workspaces.tf`, `51-rovr-sandboxes.tf`, `52-delivery-build.tf`, `53-ci-sandboxes.tf`, `54-ci-docker.tf`, `55-ci-release.tf` | 워크로드별 NodeClass·NodePool. 공통 값은 `03-locals.tf`의 `node_class_spec`·`node_requirements` |
 | `60-agent-release-secrets.tf`, `policies/agent-release-secrets.json`, `policies/trust/agent-release-secrets.json` | namespace `agent-release`의 SecretStore가 assume하는 역할 `agent-release-secrets` |
+| `61-agent-release-github-app.tf`, `policies/agent-release-github-app.json` | `agent-release`의 SecretStore `agent-release-github-app`이 assume하는 역할 `agent-release-github-app`(trust는 위와 같음) |
 
 역할 이름은 다른 root와 서비스가 이름으로 참조한다(예: `pod-role--agent-runway`, `pod-role--delivery-target`). 이름을 바꾸지 않는다.
 이 root는 AWS와 Kubernetes provider를 함께 쓰므로 plan에도 `eks-demo` API 접근 권한이 필요하다.
@@ -93,6 +94,12 @@ namespace `agent-release`의 SecretStore는 역할 `agent-release-secrets`를 as
 - **trust의 한계:** trust는 SecretStore를 구분하지 못한다. 그 controller가 처리하는 SecretStore는 모두 이 역할을 지정할 수 있다.
   argocd-env-projects `charts/ci`의 admission policy `agent-release-secret-stores`가 이 역할을 지정하는 SecretStore를 `agent-release`에서만 허용하고, ClusterSecretStore는 거부한다.
 - **역할 ARN:** output `agent_release_secrets_role_arn`이다. `charts/ci`가 이 값을 받는다.
+
+GitHub App key는 역할 `agent-release-github-app`으로 따로 읽는다. SecretStore 하나가 비밀값 하나만 읽게 하기 위해서다.
+- **assume하는 주체:** SecretStore `agent-release-github-app`(namespace `agent-release`)이 External Secrets controller의 역할로 assume한다. trust는 `agent-release-secrets`와 같다. terraform-env-demo `demo/4-role`의 정책도 이 역할에 대한 `sts:AssumeRole`을 허용해야 한다.
+- **읽을 수 있는 값:** Secrets Manager `/agent-release/github-app-key` 하나만 읽는다. ARN 끝의 6자만 허용한다.
+- **trust의 한계:** admission policy `agent-release-secret-stores`가 이 역할을 `agent-release`의 SecretStore `agent-release-github-app`에서만 허용한다.
+- **역할 ARN:** output `agent_release_github_app_role_arn`이다. `charts/ci`의 `githubApp.secretsRoleArn`이 이 값을 받는다.
 
 릴리즈 게시 역할은 Pod Identity `pod-role--agent-forge-release-push`다.
 - **연결 대상:** `agent-release`/`ci-forge-release-publish`.
