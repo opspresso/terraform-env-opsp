@@ -28,7 +28,7 @@ NodePool은 NodeClass·taint·구매 방식·architecture가 다르거나 다른
 | `delivery-amd64`, `delivery-arm64` | Agent Runway Release의 컨테이너 build(`linux/amd64`, `linux/arm64`) |
 | `ci-sandboxes` | agent-forge CI의 Kubernetes 검사가 만드는 Sandbox Job |
 | `ci-docker` | agent-forge CI의 `runtime` step(privileged dind로 Docker 검사) |
-| `ci-release` | agent-forge 릴리즈의 `build` step(privileged dind로 release image build) |
+| `ci-release` | agent-forge 릴리즈의 `build` step(privileged dind로 release image build)과 Sandbox pin의 `update` step |
 
 Workspace pool은 기존 Auto Mode node 역할과 private subnet·EKS primary security group을 재사용한다.
 `workspaces` NodeClass는 암호화된 160Gi ephemeral disk, `DefaultDeny`와 network policy event log를 사용한다.
@@ -74,14 +74,18 @@ NodeClass는 Docker image 저장소용 200Gi disk가 있는 `delivery-build`를 
 `runtime` Pod는 2.5 CPU·9Gi를 요청하므로 8-CPU m·r 노드에 3개씩 배치한다. 한도는 `ci_docker_max_runs=3`에서 노드 2대(CPU 16개·메모리 128Gi)이며 교체용 노드 1대를 포함한다.
 Pod는 `karpenter.sh/do-not-disrupt`를 달고, 노드 drain은 step 마감(45분)과 정리 시간을 더한 50분까지 기다린다. 실행이 없으면 pool은 비어 있다(`WhenEmpty` 10분).
 
-`ci-release` pool은 agent-forge 릴리즈(argocd-env-projects `charts/ci`, namespace `agent-release`)의 `build` step만 받는다.
+`ci-release` pool은 namespace `agent-release`(argocd-env-projects `charts/ci`)의 저장소 코드 step만 받는다. agent-forge 릴리즈의 `build`와 Sandbox pin의 `update`다.
 - **격리 이유:** 이 step은 main의 태그 commit을 privileged dind sidecar로 build한다. Dockerfile의 `RUN`은 노드의 root 권한을 얻을 수 있다.
-- **다른 노드에서 실행하는 step:** taint `opspresso.com/ci-release`는 `build` step만 허용한다. 자격 증명을 가진 릴리즈 step은 다른 노드에서 실행한다. 그 step은 prod ECR 게시, GitOps deploy key 사용, GitHub App 사용이다.
+- **다른 노드에서 실행하는 step:** taint `opspresso.com/ci-release`는 저장소 코드 step만 허용한다. 자격 증명을 가진 릴리즈 step은 다른 노드에서 실행한다. 그 step은 prod ECR 게시, GitOps deploy key 사용, GitHub App 사용이다.
 - **`ci-docker`를 쓰지 않는 이유:** 그 pool에서는 PR 코드가 노드 root를 얻을 수 있다. 그런 코드를 실행한 노드는 release image를 build하지 않는다.
 - **NodeClass:** `delivery-build`를 재사용한다.
-- **노드 수:** 릴리즈는 한 번에 하나만 실행한다(Argo mutex). 한도는 8-CPU m·r 노드 2대(CPU 16개·메모리 128Gi)이며 교체용 노드 1대를 포함한다.
+- **노드 하나에 저장소 코드 Pod 하나:** Pod는 node label `node-restriction.kubernetes.io/ci-release-run`을 자기 Pod 이름으로 고른다. NodePool은 이 label을 `Exists`로 요구하므로 Karpenter는 Pod마다 그 값을 가진 새 노드를 만든다.
+  kubelet은 `node-restriction.kubernetes.io/` label을 쓸 수 없다(NodeRestriction). 그래서 한 Pod가 노드 root를 얻어도 다음 실행이나 재시도를 자기 노드로 부르지 못한다. argocd-env-projects policy `agent-release-pods`가 이 selector를 요구한다.
+- **노드 수:** 쓴 노드는 다른 Pod에 맞지 않으므로 비면 바로 지운다(`WhenEmpty` 0초). 한도는 8-CPU m·r 노드 2대(CPU 16개·메모리 128Gi)다. 쓴 노드가 지워지는 동안 다른 실행이 겹치면 한쪽이 기다린다.
+- **적용 순서:** 이 변경을 argocd-env-projects `charts/ci`의 selector보다 먼저 적용한다. 반대 순서이면 Karpenter가 노드를 만들지 못해 step이 `Pending`으로 남는다.
 - **drain:** Pod는 `karpenter.sh/do-not-disrupt`를 단다. 노드 drain은 step 마감(60분)과 정리 시간을 더한 65분까지 기다린다.
-- **Spot 회수:** Spot만 쓴다. 회수되면 Argo가 step을 다른 노드에서 다시 실행한다.
+- **capacity type:** Spot을 먼저 쓰고, Spot 용량이 없으면 on-demand를 쓴다. 이 Workflow의 claim은 zone 2c에 묶이므로(자격 증명 step이 NodePool `core-2c`에서 실행) 2c의 Spot 부족이 build를 막으면 안 된다.
+- **Spot 회수:** 회수되면 Argo가 step을 다른 노드에서 다시 실행한다.
 
 ## agent-release 비밀값
 
