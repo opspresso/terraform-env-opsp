@@ -1,13 +1,16 @@
 # ci-release: the repository code steps of namespace agent-release (argocd-env-projects charts/ci): the build of the
 # agent-forge release and the update of the Sandbox pins. The build builds the tagged commit of main with a privileged
-# dind sidecar, so a Dockerfile RUN can gain root on the node. Its nodes therefore run only those steps: the taint
-# opspresso.com/ci-release is tolerated by them alone, and the release steps that hold a credential (publish to prod ECR, the GitOps deploy key, the GitHub App)
-# run elsewhere. It is not ci-docker: pull request code gains node root there, and a node that ran it must not build a
-# release image. It reuses the delivery-build NodeClass for its large Docker disk. Spot first, on-demand when Spot has
-# no capacity: the claims of these Workflows bind in zone 2c (their credential steps run on NodePool core-2c), so a 2c
-# Spot shortage must not block a build. A Spot reclaim stops the step, and Argo runs it again on another node.
+# dind sidecar, so a Dockerfile RUN can gain root on the node. Its nodes therefore run only those steps and one step with
+# a credential: the propose step of the Sandbox pins (the GitHub App key), which mounts the claims that the update step
+# wrote and so must not mount them on core-2c. It runs on a new node of its own, like each repository code step, and
+# policy agent-release-pods admits that account only there. The other credential steps (the release gate, the pins
+# fetch, the commit status, and later the publish to prod ECR and the GitOps deploy key) run on core-2c. It is not
+# ci-docker: pull request code gains node root there, and a node that ran it must not build a release image. It reuses
+# the delivery-build NodeClass for its large Docker disk. Spot first, on-demand when Spot has no capacity: the claims of
+# these Workflows bind in zone 2c, so a 2c Spot shortage must not block a build. A Spot reclaim stops the step, and Argo
+# runs it again on another node.
 #
-# One repository code Pod per node in its life: the Pods select node label node-restriction.kubernetes.io/ci-release-run
+# One Pod per node in its life: the Pods select node label node-restriction.kubernetes.io/ci-release-run
 # equal to their own Pod name, and the requirement below (Exists) makes Karpenter start a new node with that value. A
 # kubelet cannot write a node-restriction.kubernetes.io label (NodeRestriction), so node root after one Pod cannot draw
 # the next run, or a retry, to its node. Policy agent-release-pods (argocd-env-projects charts/ci) requires the selector.
