@@ -34,8 +34,8 @@ tag는 `<runner 버전>-<commit>`이며 변경할 수 없다(`IMMUTABLE`). push 
 
 `93-ci-ecr.tf`는 agent* CI(argocd-env-projects `charts/ci`)가 한 번의 실행 안에서만 쓰는 image 저장소를 만든다. 지금은 `agent-ci/agent-forge-sandbox` 하나다.
 agent-forge verify Workflow의 `publish` step이 그 실행에서 build한 command Sandbox image를 Workflow 이름 tag로 push하고,
-Kubernetes 검사가 `eks-demo` 노드의 노드 역할로 pull한다. push 권한은 Pod Identity 역할 `pod-role--agent-ci-scratch-push`(`7-eks-shared`)에만 있고,
-그 역할은 `agent-ci/*` 저장소만 다룬다. tag는 변경할 수 없고(`IMMUTABLE`), 모든 image는 push 3일 뒤 만료된다. 릴리즈 image가 아니므로 저장소는
+Kubernetes 검사가 `eks-demo` 노드의 노드 역할로 pull한다. push 권한을 가졌던 Pod Identity 역할 `pod-role--agent-ci-scratch-push`(`7-eks-shared`)는 eks-demo 삭제(2026-12-15)와 함께 지웠으므로
+지금은 이 저장소에 push하는 주체가 없다. tag는 변경할 수 없고(`IMMUTABLE`), 모든 image는 push 3일 뒤 만료된다. 릴리즈 image가 아니므로 저장소는
 image와 함께 삭제할 수 있다(`force_delete`).
 
 Agent Knowledge 버킷은 [`../8-agent-knowledge`](../8-agent-knowledge/README.md)가 관리한다.
