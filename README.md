@@ -15,7 +15,7 @@ EKS 클러스터 `eks-demo`와 그 VPC·ALB는 2026-12-15에 삭제했습니다.
 Terraform `1.17.1`, AWS CLI 및 대상 계정에 대한 권한이 필요합니다. `default` workspace를 사용합니다. 프로젝트에 필요한 공통 리소스는 먼저 `terraform-env-demo`에서 준비합니다. 각 디렉터리의 README에서 적용 순서와 추가 조건을 확인합니다.
 
 ```bash
-cd demo/8-comfy-render
+cd demo/8-domain-mail
 terraform init
 terraform fmt -check
 terraform validate
