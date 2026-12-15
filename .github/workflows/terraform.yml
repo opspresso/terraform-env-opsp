@@ -24,14 +24,8 @@ jobs:
       matrix:
         directory:
           - demo/5-k3s
-          - demo/8-agent-studio
           - demo/8-domain-mail
-          - demo/8-agent-documents
-          - demo/8-agent-knowledge
-          - demo/8-agent-runway
-          - demo/8-app-delivery
           - demo/8-comfy-render
-          - demo/8-gitlab
     defaults:
       run:
         working-directory: ${{ matrix.directory }}
