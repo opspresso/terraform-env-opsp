@@ -1,19 +1,18 @@
 # terraform-env-opsp
 
-opspresso 전용 AWS·EKS 리소스를 관리합니다. 공통 VPC·ALB·EKS·기본 노드와 addon 공통 Pod Identity는 [terraform-env-demo](https://github.com/opspresso/terraform-env-demo)가 관리합니다. `demo/`의 각 디렉터리는 독립된 Terraform root이고, `modules/`에는 여러 root가 함께 쓰는 module을 둡니다.
+opspresso 전용 AWS 리소스를 관리합니다. addon 공통 Pod Identity 역할은 [terraform-env-demo](https://github.com/opspresso/terraform-env-demo)가 관리합니다.
+
+EKS 클러스터 `eks-demo`와 그 VPC·ALB는 2026-12-15에 삭제했습니다. AgentOps는 Clush axleon 설치(`agentops.devcdp.clush.net`)로 대체했습니다. 클러스터 전용 root `7-eks-shared`·`8-rovr`·`8-runway-target`도 destroy하고 코드에서 지웠습니다. 남은 `8-agent-*`·`8-gitlab` root의 S3·ECR·IAM 리소스는 클러스터 없이 남아 있습니다. `demo/`의 각 디렉터리는 독립된 Terraform root이고, `modules/`에는 여러 root가 함께 쓰는 module을 둡니다.
 
 | 디렉터리 | 용도 |
 | --- | --- |
 | [5-k3s](demo/5-k3s/README.md) | 삭제한 k3s 서버의 보관용 코드. 적용하지 않음 |
-| [7-eks-shared](demo/7-eks-shared/README.md) | 여러 서비스가 함께 쓰는 `eks-demo` 전용 리소스: Agent 서비스·Delivery·GitLab Pod Identity 역할과 association, GitHub Actions 역할, Workspace·rovr sandbox·Delivery build NodePool |
 | [8-domain-mail](demo/8-domain-mail/README.md) | `opspresso.com` Cloudflare 수신 전달과 SES SMTP 발신 |
 | [8-agent-studio](demo/8-agent-studio/README.md) | Studio S3, Agent 서비스·rovr·Actions runner ECR, GitHub 게시 역할 |
 | [8-agent-documents](demo/8-agent-documents/README.md) | Documents 서식·문서 버전 S3 저장소 |
 | [8-agent-knowledge](demo/8-agent-knowledge/README.md) | Knowledge 원본 S3 저장소 |
 | [8-agent-runway](demo/8-agent-runway/README.md) | Runway KMS, 공유 bucket, Sandbox·테넌트 IAM 역할 |
-| [8-app-delivery](demo/8-app-delivery/README.md) | 앱 배포를 위한 registry 권한과 데이터 서비스 네트워크 |
-| [8-runway-target](demo/8-runway-target/README.md) | Agent Runway 환경의 `eb` target `demo-eb`의 deploy role, app boundary, EB 서비스 역할, source bundle bucket |
-| [8-rovr](demo/8-rovr/README.md) | rovr 샌드박스 공유 캐시 EFS |
+| [8-app-delivery](demo/8-app-delivery/README.md) | 다른 계정 machine target의 ECR pull 권한과 `rovr.dev` 하위 도메인 위임 |
 | [8-comfy-render](demo/8-comfy-render/) | Comfy Render DynamoDB, S3, 작업 큐 |
 | [8-gitlab](demo/8-gitlab/README.md) | GitLab 오브젝트 스토리지 S3 |
 
@@ -83,13 +82,11 @@ IAM 정책 문서는 `.tf`에 쓰지 않고 각 root와 module의 `policies/` �
 
 | Module | 사용하는 root | 내용 |
 | --- | --- | --- |
-| `runway-target` | `8-runway-target`, [terraform-env-two](https://github.com/opspresso/terraform-env-two) `two/8-runway-target` | Agent Runway `eb` target의 app boundary, deploy role, EB 서비스 역할, source bundle bucket. 다른 계정의 target이면 external ID 조건과 secrets 역할 |
+| `runway-target` | [terraform-env-two](https://github.com/opspresso/terraform-env-two) `two/8-runway-target` | Agent Runway `eb` target의 app boundary, deploy role, EB 서비스 역할, source bundle bucket. 다른 계정의 target이면 external ID 조건과 secrets 역할 |
 
 ## 기존 환경 이전
 
 기존 `terraform-env-demo`에서 관리하던 root는 코드만 이 저장소로 옮겼습니다. S3 bucket·backend key·workspace·리소스 주소와 provider의 기존 `Project` 태그를 유지하므로 state 복사나 `terraform state mv`, import는 필요하지 않습니다. backend key는 임의로 변경하지 마세요.
-
-`7-eks-shared`는 terraform-env-demo의 공통 root(`4-role`, `5-eks`, `6-eks-node`)에서 일부 리소스만 떼어 낸 root입니다. 2026-11-11에 리소스 이름을 바꾸지 않고 `import`로 state에 가져왔고, terraform-env-demo state에서는 제거했습니다.
 
 새 checkout의 해당 디렉터리에서 `terraform init` 후 `terraform workspace show`가 `default`인지 확인하고 `terraform plan`을 검토합니다. 기존 디렉터리에서 사용한 미추적 `.tfvars`와 환경변수가 있다면 안전하게 전달해야 합니다. 민감한 값은 커밋하거나 로그에 노출하지 마세요. 기존 checkout에서 같은 root를 다시 적용하지 말고, plan에 예상치 못한 생성·변경·삭제가 보이면 적용을 중단하고 state와 입력값을 확인합니다.
 

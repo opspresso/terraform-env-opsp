@@ -3,6 +3,8 @@
 Agent Runway의 테넌트 리소스와 Variable에 필요한 AWS 리소스입니다. 서비스 계약은
 `agent-platform/docs/DELIVERY_RESOURCES.md`에 있습니다.
 
+eks-demo 삭제(2026-12-15)로 Agent Runway는 동작하지 않습니다. 역할 trust가 가리키던 `pod-role--agent-runway`·`pod-role--delivery-*`(`7-eks-shared`)를 지웠으므로, 이 root를 다시 적용하기 전에 trust의 principal을 존재하는 역할로 바꿔야 합니다. 그대로 적용하면 IAM이 trust policy를 거부할 수 있습니다.
+
 | 리소스 | 용도 |
 | --- | --- |
 | KMS `alias/agent-runway` | Secrets Manager `/agent-runway/<cluster>/<project>/<env>/<VARIABLE>` 암호화 |
